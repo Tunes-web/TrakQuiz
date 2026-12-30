@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TrakQuiz</title>
+<meta name="claude:search" content="A study tracker and quiz generator for senior secondary students. Pick a department, subject and level, answer questions, earn points and keep a daily streak with coloured flames. A Duolingo-style revision app.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eef3ff;--card:#fff;--ink:#14204a;--mut:#56628a;--pri:#2743d6;--sun:#ffc233;--line:#cbd5f2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1536;--card:#18214b;--ink:#eef1ff;--mut:#a9b3da;--pri:#8fa2ff;--line:#303c74;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1536;--card:#18214b;--ink:#eef1ff;--mut:#a9b3da;--pri:#8fa2ff;--line:#303c74;color-scheme:dark}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Lexend,system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:16px}h1{font-size:2rem;margin:.3em 0}h2{font-size:1.15rem;margin:1.2em 0 .4em}p{margin:.4em 0}
+input,select,button{font:inherit;width:100%;padding:12px;margin:5px 0;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer;font-weight:600}button.go{background:var(--pri);border-color:var(--pri);color:var(--bg)}
+.row{display:flex;gap:8px;align-items:center}.mut{color:var(--mut);font-size:.9rem}
+.box{background:var(--card);border-radius:18px;padding:14px;margin:10px 0}
+.flame{width:54px;height:54px;flex:none;border-radius:50% 0 50% 50%;transform:rotate(-45deg);background:var(--f);box-shadow:inset 10px -10px 0 var(--sun);margin:10px}
+.av{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--line);flex:none}
+nav{display:flex;gap:6px}.on{border-color:var(--pri)}.right{border-color:#1c9a5b}.wrong{border-color:#d9414e}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}nav button{margin:0;padding:6px}main{padding-bottom:110px}
+.top{width:auto;padding:0;border:0;background:none;flex:none}.big{width:84px;height:84px}progress{width:100%}
+.full{position:fixed;inset:0;background:#000d;display:grid;place-content:center;padding:24px}.full img{width:min(90vw,400px);border-radius:12px}
+.box{box-shadow:0 4px 14px #14204a14}h2{margin:.8em 0 .4em}small{color:var(--mut)}
+button{transition:transform .1s}button:active{transform:scale(.97)}button.go{box-shadow:0 4px 0 #14204a40}
+.hero{background:linear-gradient(160deg,#2743d6,#6b2fc9);color:#fff;border-radius:28px;padding:20px;margin:12px 0;text-align:center}
+.ring{width:190px;height:190px;margin:auto;border-radius:50%;background:conic-gradient(var(--c) var(--p),#ffffff30 0);display:grid;place-items:center}
+.ring>div{width:158px;height:158px;border-radius:50%;background:#1b1f6b;display:grid;place-content:center}.ring b{font-size:3.4rem;line-height:1}.ring small{color:#dfe3ff}
+.cta{background:#ffc233;border:0;color:#14204a}
+.stats{display:flex;gap:8px}.stats .box{flex:1;margin:4px 0;text-align:center;padding:10px 4px}.stats b{display:block;font-size:1.4rem}.stats small{display:block}
+.week{display:flex;justify-content:space-between;text-align:center}.week i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid var(--line);font-style:normal;font-size:.85rem}.week i.now{border-color:#ff7a1a}.week i.done{background:#ff7a1a;border-color:#ff7a1a;color:#fff}
+.bar{height:10px;background:var(--line);border-radius:9px;margin:8px 0;overflow:hidden}.bar i{display:block;height:100%}
+.badge{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:1.4rem;flex:none}
+nav{border-radius:22px 22px 0 0;box-shadow:0 -4px 18px #0002}nav button{border-color:transparent}nav button.on{background:var(--bg);border-color:var(--pri)}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet"></head>
+<body><main id="app"></main>
+<script>
+const $=i=>document.getElementById(i),app=$('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let users={},me=null,tab='home',note='',quiz=null,sample=null;
+try{const s=JSON.parse(localStorage.getItem('tq'))||{};users=s.users||{};me=s.me||null}catch(e){}
+const save=()=>{try{localStorage.setItem('tq',JSON.stringify({users,me}))}catch(e){}};
+if(window.claude)claude.use('sample').then(s=>sample=s);
+const day=(d=new Date())=>Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5);
+const SUB={Science:['Mathematics','English','Physics','Chemistry','Biology','Further Mathematics','Agricultural Science','Computer Studies','Geography'],Art:['Mathematics','English','Government','Literature in English','History','CRS','IRS','Civic Education','Geography'],Commercial:['Mathematics','English','Accounting','Commerce','Economics','Marketing','Office Practice','Civic Education']};
+for(const k in SUB)SUB[k].push('Current Affairs');
+const LV={Newbie:5,Amateur:10,Intermediate:15,Advanced:20};
+const RANKS=[['Newbie',0,'🌱','#8d99ae'],['Amateur',500,'🥉','#c57b42'],['Intermediate',1500,'🥈','#2ec4b6'],['Advanced',4000,'🥇','#2f7bff'],['Expert',7500,'🎯','#22a85a'],['Master',12000,'👑','#8b4dff'],['Grandmaster',18000,'🏆','#e8323c'],['Champion',27000,'⚔️','#ff7a1a'],['Legend',38000,'🌟','#f2b705'],['Mythic',52000,'🐉','#e83e9c'],['Titan',72000,'⚡','#00b8e6'],['Immortal',100000,'💎','#7df9ff']];
+const level=p=>RANKS.filter(r=>p>=r[1]).length-1,rank=p=>RANKS[level(p)][0];
+const flame=n=>n>=100?'#9b4dff':n>=30?'#2f7bff':n>=7?'#e8323c':n?'#ff7a1a':'#9aa3b8';
+async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16)).join('')}
+function missed(u){return u.last&&u.streak?Math.max(0,day()-u.last-1):0}
+function penalise(u){const m=missed(u);if(!m)return;const lost=Math.min(u.points,Math.min(m*20,100));u.points-=lost;u.broken={n:u.streak,m,at:day()};u.streak=0;note=`You missed ${m} day(s): streak broken and ${lost} points lost.`;save()}
+function auth(up){app.innerHTML=`<h1>TrakQuiz</h1><p>Study a little every day. Keep your flame alive.</p>
+${up?`<input id="nm" placeholder="Full name"><input id="un" placeholder="Username"><select id="co"><option value="">Country</option>${['Nigeria','Ghana','Kenya','South Africa','United Kingdom','United States','Canada','India','Other'].map(c=>`<option>${c}</option>`).join('')}</select><input id="rf" placeholder="Invite code (optional)">`:''}
+<input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (6+ characters)">
+<p class="mut">Test version: don't use a password you use elsewhere.</p><p id="err" role="alert"></p>
+<button class="go" id="ok">${up?'Create account':'Sign in'}</button><button id="sw">${up?'I already have an account':'Create a new account'}</button>`;
+$('sw').onclick=()=>auth(!up);
+$('ok').onclick=async()=>{const e=$('em').value.trim().toLowerCase(),p=$('pw').value,fail=t=>$('err').textContent=t;
+if(!/^\S+@\S+\.\S+$/.test(e)||p.length<6)return fail('Enter a valid email and a password of 6+ characters.');
+const h=await hash(e+p);
+if(up){const n=$('nm').value.trim(),un=$('un').value.trim(),c=$('co').value,r=$('rf').value.trim().toLowerCase();
+if(!n||!un||!c)return fail('Fill in your name, username and country.');if(users[e])return fail('That email already has an account. Sign in instead.');
+const inv=Object.values(users).find(x=>x.un.toLowerCase()===r);if(r&&!inv)return fail('That invite code was not found on this device.');
+if(inv)inv.points+=100;users[e]={n,un,c,h,points:inv?80:50,streak:0,best:0,last:0,pic:'',dept:'Science',log:[]};note=inv?'Welcome! 50 sign-up points and 30 invite points.':'Welcome! 50 sign-up points.'}
+else if(!users[e]||users[e].h!==h)return fail('Email or password is wrong.');
+me=e;tab='home';save();draw()}}
+const ICON={home:'📈',quiz:'📝',profile:'👤'};
+const av=(u,c='av')=>{const col=RANKS[level(u.peak||u.points)][3],st=`border:4px solid ${col};box-shadow:0 0 12px ${col}`;return u.pic?`<img class="${c}" style="${st}" alt="Profile picture" src="${esc(u.pic)}">`:`<span class="${c}" style="${st};display:grid;place-items:center">👤</span>`};
+function draw(){const u=users[me];if(!u)return auth(true);penalise(u);u.peak=Math.max(u.peak||0,u.points);u.reached=u.reached||{};RANKS.forEach(([n,p])=>{if(u.peak>=p&&!u.reached[n])u.reached[n]=new Date().toLocaleDateString()});save();
+const body={home,quiz:setup,profile}[tab](u);
+app.innerHTML=`<div class="row"><button class="top" data-t="profile" aria-label="Edit profile">${av(u)}</button><div><b>${esc(u.un)}</b><p class="mut">Level ${level(u.peak)+1}, ${rank(u.peak)}</p></div></div>${note?`<div class="box" role="status">${esc(note)}</div>`:''}${body}<nav>${[['home','Tracker'],['quiz','Quiz'],['profile','Profile']].map(([k,l])=>`<button data-t="${k}" class="${k===tab?'on':''}">${ICON[k]}<br>${l}</button>`).join('')}</nav>`;
+note='';app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});wire(u)}
+function home(u){const t=day(),b=u.broken,cost=b?b.m*100:0,L=level(u.peak),R=RANKS[L],nx=RANKS[L+1],goal=[3,7,30,100].find(g=>g>u.streak)||u.streak,pct=Math.min(100,u.streak/goal*100),col=flame(u.streak);
+return`<section class="hero"><div class="ring" style="--p:${pct}%;--c:${u.streak?col:'#fff6'}"><div><span>🔥</span><b>${u.streak}</b><small>day streak</small></div></div>
+<p>${u.last===t?'Today is done. See you tomorrow.':'Answer 5 questions today to keep your flame.'}</p>${u.last===t?'':'<button class="cta" data-go>Start today’s quiz</button>'}</section>
+<div class="stats">${[[u.points,'Points'],[u.best,'Best streak'],[goal-u.streak,'Days to target']].map(([v,l])=>`<div class="box"><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+<div class="box"><h2>This week</h2><div class="week">${[6,5,4,3,2,1,0].map(i=>{const on=u.log.includes(t-i);return`<div><small>${'SMTWTFS'[new Date(Date.now()-i*864e5).getDay()]}</small><i class="${on?'done':''} ${i?'':'now'}">${on?'✓':new Date(Date.now()-i*864e5).getDate()}</i></div>`}).join('')}</div></div>
+${b&&b.m<=3&&t-b.at<=2?`<button class="go" id="fix">Repair ${b.n}-day streak for ${cost} points</button>`:''}
+<div class="box" style="border-left:6px solid ${R[3]}"><b>${R[2]} Level ${L+1}: ${R[0]}</b>${nx?`<div class="bar"><i style="width:${(u.peak-R[1])/(nx[1]-R[1])*100}%;background:${R[3]}"></i></div><small>${nx[1]-u.peak} points to ${nx[0]}</small>`:''}</div>
+<h2>Streak targets</h2><div class="stats four">${[[3,'Spark'],[7,'Blaze'],[30,'Inferno'],[100,'Phoenix']].map(([n,l])=>`<div class="box" style="opacity:${u.best>=n?1:.55}"><b>${u.best>=n?'🏆':'🔒'}</b><small>${l}<br>${n} days</small></div>`).join('')}</div>
+<h2>Failed questions</h2>${(u.fails||[]).map(f=>`<details class="box"><summary>${esc(f.q)}</summary><p><b>Answer: ${esc(f.a)}</b></p><p>${esc(f.why)}</p></details>`).join('')||'<p class="mut">Questions you miss will show here.</p>'}${u.fails&&u.fails.length?'<button id="clr">Clear this list</button>':''}`}
+function setup(u){return`<h2>Set up your quiz</h2><label>Department<select id="dp">${opt(Object.keys(SUB),u.dept)}</select></label><label>Subject<select id="sb"></select></label>
+<label>Mode<select id="md"><option value="p">Practice (answers shown)</option><option value="e">Timed exam</option></select></label>
+<label>Exam type<select id="ex">${opt(Object.keys(PACE))}</select></label><label>Difficulty<select id="lv">${opt(Object.keys(LV))}</select></label>
+<label>Number of questions (25 to 100)<input id="no" type="number" min="25" max="100" value="40"></label>
+<label id="tl" hidden>Minutes (leave empty for the standard pace)<input id="mins" type="number" min="5" max="180"></label>
+<button class="go" id="st">Start quiz</button><p class="mut" id="msg"></p>`}
+function profile(u){const L=level(u.peak),nx=RANKS[L+1];return`<div class="box row"><button class="top" id="view" aria-label="View picture">${av(u,'av big')}</button><div><b>${esc(u.n)}</b><p class="mut">${esc(u.c)}</p></div><div class="flame" style="--f:${flame(u.streak)}"></div></div>
+<label>Add or change picture<input type="file" id="pic" accept="image/*"></label><div id="crop"></div>
+<h2>Your journey</h2>${nx?`<progress max="${nx[1]-RANKS[L][1]}" value="${u.peak-RANKS[L][1]}"></progress><p class="mut">${nx[1]-u.peak} points to ${nx[0]}</p>`:''}
+${RANKS.map(([n,p,i],k)=>`<div class="box row ${k===L?'on':''}" style="border:2px solid ${k===L?RANKS[k][3]:'transparent'}"><span class="badge" style="background:${RANKS[k][3]}">${k<=L?i:'🔒'}</span><div><b>Level ${k+1}: ${n}</b><p class="mut">${u.reached[n]?'Reached '+u.reached[n]:p+' points'}</p></div></div>`).join('')}
+<h2>Edit profile</h2><input id="en" aria-label="Full name" value="${esc(u.n)}"><input id="eu" aria-label="Username" value="${esc(u.un)}"><input id="ec" aria-label="Country" value="${esc(u.c)}"><button class="go" id="sv">Save changes</button>
+<h2>Invite friends</h2><p>Your code is <b>${esc(u.un)}</b>. It works on this device for now.</p><button id="out">Sign out</button>`}
+function cropper(u,file){const i=new Image();i.onload=()=>{$('crop').innerHTML=`<canvas width="400" height="400" id="cv" style="width:100%;border-radius:50%"></canvas>${[['z','Zoom',1,4,1],['x','Left or right',0,1,.5],['y','Up or down',0,1,.5]].map(([k,l,a,b,v])=>`<label>${l}<input type="range" id="${k}" min="${a}" max="${b}" step=".01" value="${v}"></label>`).join('')}<button class="go" id="use">Save picture</button>`;
+const paint=()=>{const m=Math.min(i.width,i.height)/$('z').value;$('cv').getContext('2d').drawImage(i,(i.width-m)*$('x').value,(i.height-m)*$('y').value,m,m,0,0,400,400)};
+['z','x','y'].forEach(k=>$(k).oninput=paint);paint();$('use').onclick=()=>{u.pic=$('cv').toDataURL('image/jpeg',.8);save();draw()}};i.src=URL.createObjectURL(file)}
+function wire(u){clearInterval(timer);quiz=null;
+app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab='quiz';draw()});
+if($('clr'))$('clr').onclick=()=>{u.fails=[];save();draw()};
+if($('out'))$('out').onclick=()=>{me=null;save();auth(false)};
+if($('fix'))$('fix').onclick=()=>{const b=u.broken,c=b.m*100;if(u.points<c)note='Not enough points yet.';else{u.points-=c;u.streak+=b.n;u.best=Math.max(u.best,u.streak);u.last=Math.max(u.last,day()-1);u.broken=null;note='Streak repaired.'}save();draw()};
+if($('pic'))$('pic').onchange=e=>e.target.files[0]&&cropper(u,e.target.files[0]);
+if($('view'))$('view').onclick=()=>{if(!u.pic)return $('pic').click();const d=document.createElement('div');d.className='full';d.innerHTML=`<img alt="Profile picture" src="${esc(u.pic)}"><button>Close</button>`;d.onclick=()=>d.remove();document.body.append(d)};
+if($('sv'))$('sv').onclick=()=>{const n=$('en').value.trim(),un=$('eu').value.trim(),c=$('ec').value.trim();if(!n||!un||!c)note='Fill in all three fields.';else if(Object.values(users).some(x=>x!==u&&x.un.toLowerCase()===un.toLowerCase()))note='That username is taken.';else{Object.assign(u,{n,un,c});note='Profile saved.'}save();draw()};
+if($('dp')){const fill=()=>{u.dept=$('dp').value;$('sb').innerHTML=opt(SUB[u.dept])};$('dp').onchange=fill;fill();$('md').onchange=()=>$('tl').hidden=$('md').value!=='e';$('st').onclick=start}}
+async function start(){const s=$('sb').value,l=$('lv').value,ex=$('ex').value,m=$('msg'),btn=$('st');
+if(!sample){m.textContent='Questions can’t load in this view. Open the app while signed in to Claude.';return}
+const n=Math.min(100,Math.max(25,Math.round(+$('no').value)||40)),exam=$('md').value==='e';
+const secs=exam?Math.round((+$('mins').value*60)||n*PACE[ex]):0;
+btn.disabled=true;m.textContent=`Writing the first of ${n} questions…`;
+const q=quiz={r:[],n,i:0,score:0,done:0,pts:LV[l],secs,fails:[]},news=s==='Current Affairs';
+let tries=0;
+while(quiz===q&&q.r.length<q.n){try{const k=Math.min(10,q.n-q.r.length);
+const r=await sample.json(`Write ${k} multiple-choice questions. Subject: ${s}. Senior secondary, ${ex==='General'?'general syllabus':'in the style of '+ex+' objective papers (original questions, not claimed past questions)'}. Difficulty: ${l}. ${news?'Use recent, verified current affairs. Today is '+new Date().toDateString()+'.':''} Double-check answers. Do not repeat these: ${q.r.map(x=>x.q.slice(0,40)).join('; ')}. Reply with only JSON: [{"q":"","o":["","","",""],"a":0,"why":"one short sentence"}] where a is the correct index.`,{cache:false,...(news?{webSearch:true}:{})});
+const good=r.filter(x=>x.q&&Array.isArray(x.o)&&x.o[x.a]!==undefined).slice(0,k);if(!good.length)throw 0;
+if(quiz!==q)return;const first=!q.r.length;q.r.push(...good);tries=0;
+if(first){q.end=Date.now()+secs*1000;ask();if(secs)timer=setInterval(tick,500)}else if(q.waiting)ask()}
+catch(e){if(++tries<2&&e.code!=='rate_limited'&&e.code!=='not_granted')continue;if(quiz!==q)return;
+if(!q.r.length){m.textContent='Could not make the quiz. Wait a moment, then try again.';btn.disabled=false;return}
+q.n=q.r.length;if(q.waiting)finish();return}}}
+let timer;
+const left=()=>Math.max(0,Math.ceil((quiz.end-Date.now())/1000)),clock=()=>Math.floor(left()/60)+':'+String(left()%60).padStart(2,'0')+' left';
+const fail=q=>({q:q.q,a:q.o[q.a],why:q.why||''});
+function tick(){if(!quiz)return clearInterval(timer);if($('tm'))$('tm').textContent=clock();if(!left()){quiz.fails.push(...quiz.r.slice(quiz.i).map(fail));finish()}}
+function ask(){const q=quiz.r[quiz.i];quiz.waiting=!q;
+app.innerHTML=(q?`<p class="mut">Question ${quiz.i+1} of ${quiz.n}</p>${quiz.secs?`<p><b id="tm">${clock()}</b></p>`:''}<h2>${esc(q.q)}</h2>${q.o.map((o,i)=>`<button data-a="${i}">${esc(o)}</button>`).join('')}<div id="fb"></div>`:'<p>Writing more questions…</p>')+'<button id="end">Finish now</button>';
+$('end').onclick=finish;const next=()=>++quiz.i<quiz.n?ask():finish();
+const bs=app.querySelectorAll('[data-a]');bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(x=>x.disabled=true);quiz.done++;if(i===+q.a)quiz.score++;else quiz.fails.push(fail(q));if(quiz.secs)return next();
+bs[q.a].className='right';if(i!==+q.a)b.className='wrong';$('fb').innerHTML=`<p>${esc(q.why||'')}</p><button class="go" id="nx">Next</button>`;$('nx').onclick=next})}
+function finish(){clearInterval(timer);const u=users[me],t=day();u.fails=[...quiz.fails,...(u.fails||[])].slice(0,100);penalise(u);let gain=quiz.score*quiz.pts,extra='';
+if(u.last!==t&&quiz.done>=5){u.streak++;u.last=t;u.log=[...u.log,t].slice(-30);u.best=Math.max(u.best,u.streak);const bonus={7:100,30:500,100:2000}[u.streak];if(bonus){gain+=bonus;extra=` Includes a ${bonus}-point streak bonus.`}}
+u.points+=gain;note=`You got ${quiz.score} right out of ${quiz.done} answered and earned ${gain} points.${extra}`;save();tab='home';draw()}
+draw();
+</script></body></html>
