@@ -30,6 +30,12 @@ button{transition:transform .1s}button:active{transform:scale(.97)}button.go{box
 .bar{height:10px;background:var(--line);border-radius:9px;margin:8px 0;overflow:hidden}.bar i{display:block;height:100%}
 .badge{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:1.4rem;flex:none}
 nav{border-radius:22px 22px 0 0;box-shadow:0 -4px 18px #0002}nav button{border-color:transparent}nav button.on{background:var(--bg);border-color:var(--pri)}
+@property --p{syntax:'<percentage>';inherits:false;initial-value:0%}
+.ring{transition:--p 1s ease-out}.res .pop{font-size:5rem;font-weight:700}.res small{color:#fff;font-size:1.6rem}
+.pop{display:inline-block;animation:pop .7s}@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.35)}}
+.boom{display:inline-block;animation:boom 2s}@keyframes boom{20%,75%{transform:scale(2);color:#ffc233}}
+.shake{animation:shake .4s 4}@keyframes shake{25%{transform:translateX(-9px) rotate(-4deg)}75%{transform:translateX(9px) rotate(4deg)}}
+.conf{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2.2s linear forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet"></head>
 <body><main id="app"></main>
@@ -80,6 +86,8 @@ ${b&&b.m<=3&&t-b.at<=2?`<button class="go" id="fix">Repair ${b.n}-day streak for
 <div class="box" style="border-left:6px solid ${R[3]}"><b>${R[2]} Level ${L+1}: ${R[0]}</b>${nx?`<div class="bar"><i style="width:${(u.peak-R[1])/(nx[1]-R[1])*100}%;background:${R[3]}"></i></div><small>${nx[1]-u.peak} points to ${nx[0]}</small>`:''}</div>
 <h2>Streak targets</h2><div class="stats four">${[[3,'Spark'],[7,'Blaze'],[30,'Inferno'],[100,'Phoenix']].map(([n,l])=>`<div class="box" style="opacity:${u.best>=n?1:.55}"><b>${u.best>=n?'🏆':'🔒'}</b><small>${l}<br>${n} days</small></div>`).join('')}</div>
 <h2>Failed questions</h2>${(u.fails||[]).map(f=>`<details class="box"><summary>${esc(f.q)}</summary><p><b>Answer: ${esc(f.a)}</b></p><p>${esc(f.why)}</p></details>`).join('')||'<p class="mut">Questions you miss will show here.</p>'}${u.fails&&u.fails.length?'<button id="clr">Clear this list</button>':''}`}
+const PACE={General:60,WAEC:72,NECO:60,JAMB:40};
+const opt=(a,sel)=>a.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('');
 function setup(u){return`<h2>Set up your quiz</h2><label>Department<select id="dp">${opt(Object.keys(SUB),u.dept)}</select></label><label>Subject<select id="sb"></select></label>
 <label>Mode<select id="md"><option value="p">Practice (answers shown)</option><option value="e">Timed exam</option></select></label>
 <label>Exam type<select id="ex">${opt(Object.keys(PACE))}</select></label><label>Difficulty<select id="lv">${opt(Object.keys(LV))}</select></label>
@@ -104,12 +112,79 @@ if($('pic'))$('pic').onchange=e=>e.target.files[0]&&cropper(u,e.target.files[0])
 if($('view'))$('view').onclick=()=>{if(!u.pic)return $('pic').click();const d=document.createElement('div');d.className='full';d.innerHTML=`<img alt="Profile picture" src="${esc(u.pic)}"><button>Close</button>`;d.onclick=()=>d.remove();document.body.append(d)};
 if($('sv'))$('sv').onclick=()=>{const n=$('en').value.trim(),un=$('eu').value.trim(),c=$('ec').value.trim();if(!n||!un||!c)note='Fill in all three fields.';else if(Object.values(users).some(x=>x!==u&&x.un.toLowerCase()===un.toLowerCase()))note='That username is taken.';else{Object.assign(u,{n,un,c});note='Profile saved.'}save();draw()};
 if($('dp')){const fill=()=>{u.dept=$('dp').value;$('sb').innerHTML=opt(SUB[u.dept])};$('dp').onchange=fill;fill();$('md').onchange=()=>$('tl').hidden=$('md').value!=='e';$('st').onclick=start}}
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),mix=a=>{for(let i=a.length-1;i>0;i--){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const mcq=(q,ans,wrong,why)=>{const o=mix([String(ans),...mix([...new Set(wrong.map(String))].filter(w=>w!==String(ans))).slice(0,3)]);return{q,o,a:o.indexOf(String(ans)),why}};
+const num=(q,v,why)=>mcq(q,v,[v+1,v-1,v+2,v-2,v+10,v*2+3],why);
+const MATHS=[
+k=>{const x=R(2,9*k),a=R(2,3+k),b=R(1,10*k);return num(`Solve for x: ${a}x + ${b} = ${a*x+b}`,x,`${a}x = ${a*x}, so x = ${x}.`)},
+k=>{const p=R(1,19)*5,n=R(1,10*k)*20;return num(`Find ${p}% of ${n}.`,p*n/100,`${p}/100 × ${n} = ${p*n/100}.`)},
+k=>{const P=R(1,20*k)*100,r=R(2,12),t=R(2,6);return num(`Find the simple interest on ₦${P} at ${r}% per year for ${t} years, in naira.`,P*r*t/100,`I = PRT/100 = ${P*r*t/100}.`)},
+k=>{const b=R(2,5),m=R(2,2+k),n=R(1,3);return mcq(`Simplify ${b}^${m} × ${b}^${n}.`,`${b}^${m+n}`,[`${b}^${m*n+1}`,`${b*b}^${m+n}`,`${b}^${m+n+1}`,`${b}^${m+n-1}`],'Add the powers when the bases are the same.')},
+k=>{const b=R(2,5),n=R(2,2+k);return num(`Evaluate log base ${b} of ${b**n}.`,n,`${b}^${n} = ${b**n}.`)},
+k=>{const a=R(1,9*k),d=R(2,3*k),n=R(6,10+5*k);return num(`Find term ${n} of the A.P. ${a}, ${a+d}, ${a+2*d}, …`,a+(n-1)*d,`a + (n − 1)d = ${a+(n-1)*d}.`)},
+k=>{const a=R(1,6),r=R(2,3),n=R(4,3+k);return num(`Find term ${n} of the G.P. ${a}, ${a*r}, ${a*r*r}, …`,a*r**(n-1),`ar^(n−1) = ${a*r**(n-1)}.`)},
+k=>{const m=R(10,20*k),d=R(1,5),e=R(1,5);return num(`Find the mean of ${m-d}, ${m+e}, ${m+d}, ${m-e}, ${m}.`,m,`The total is ${5*m}, and ${5*m} ÷ 5 = ${m}.`)},
+k=>{const r=R(2,6+k),b=R(2,6+k),t=r+b;return mcq(`A bag has ${r} red and ${b} blue balls. One is picked at random. What is the probability it is red?`,`${r}/${t}`,[`${b}/${t}`,`${r}/${b}`,`1/${t}`,`${r}/${t+1}`,`${r+1}/${t}`],`Red balls ÷ all balls = ${r}/${t}.`)},
+k=>{const [a,b,c]=[[3,4,5],[5,12,13],[8,15,17],[7,24,25]][R(0,3)],s=R(1,3*k);return num(`A right-angled triangle has shorter sides ${a*s} cm and ${b*s} cm. Find the hypotenuse in cm.`,c*s,`√(${a*s}² + ${b*s}²) = ${c*s}.`)},
+k=>{const m=R(1,3*k),r=7*m;return num(`Find the area in cm² of a circle of radius ${r} cm. (π = 22/7)`,154*m*m,`πr² = ${154*m*m}.`)},
+k=>{const x=R(2,10*k),y=R(1,x-1);return num(`If x + y = ${x+y} and x − y = ${x-y}, find x.`,x,`Adding gives 2x = ${2*x}.`)},
+k=>{const p=R(1,4*k),q=R(1,4*k);return num(`Find the sum of the roots of x² − ${p+q}x + ${p*q} = 0.`,p+q,`The roots are ${p} and ${q}.`)},
+k=>{const n=R(5,10+10*k);return num(`Convert ${n.toString(2)} (base 2) to base 10.`,n,'Add the place values that have a 1.')},
+k=>{const n=R(4,6+4*k);return num(`Find the sum in degrees of the interior angles of a polygon with ${n} sides.`,(n-2)*180,`(n − 2) × 180 = ${(n-2)*180}.`)},
+k=>{const m=R(2,3*k),x=R(0,5),y=R(0,9),d=R(2,5);return num(`Find the gradient of the line through (${x}, ${y}) and (${x+d}, ${y+m*d}).`,m,`Change in y ÷ change in x = ${m}.`)}];
+const WORDS='abundant plentiful scarce;brave courageous cowardly;candid frank evasive;diligent hardworking lazy;eager keen reluctant;fragile delicate sturdy;generous charitable stingy;humble modest arrogant;hostile unfriendly amiable;immense huge tiny;jovial cheerful gloomy;lucid clear confusing;meagre scanty ample;novice beginner expert;obstinate stubborn flexible;prudent wise reckless;rapid swift sluggish;rigid stiff pliable;serene calm turbulent;timid shy bold;vacant empty occupied;wealthy affluent impoverished;ancient old modern;expand enlarge contract;permit allow forbid;conceal hide reveal;praise commend criticise;accept receive reject;increase augment reduce;victory triumph defeat;assist help hinder;genuine authentic fake;frequent regular rare;superior better inferior;transparent clear opaque;voluntary optional compulsory;fertile productive barren;hasten hurry delay;join unite separate;cautious careful careless'.split(';').map(x=>x.split(' '));
+const VERBS='begin began begun;break broke broken;choose chose chosen;drink drank drunk;drive drove driven;eat ate eaten;fall fell fallen;fly flew flown;forget forgot forgotten;freeze froze frozen;give gave given;grow grew grown;know knew known;ride rode ridden;ring rang rung;rise rose risen;see saw seen;shake shook shaken;sing sang sung;speak spoke spoken;steal stole stolen;swim swam swum;take took taken;tear tore torn;throw threw thrown;wear wore worn;write wrote written;go went gone;do did done;lie lay lain'.split(';').map(x=>x.split(' '));
+function english(){const all=[];WORDS.forEach(([w,s,a])=>{const others=()=>mix(WORDS.filter(x=>x[0]!==w)).slice(0,3);
+all.push(mcq(`Choose the word nearest in meaning to “${w}”.`,s,others().map(x=>x[1]),`“${w}” means nearly the same as “${s}”.`),mcq(`Choose the word opposite in meaning to “${w}”.`,a,others().map(x=>x[2]),`The opposite of “${w}” is “${a}”.`))});
+VERBS.forEach(([v,p,pp])=>{const w=[v+'ed',v+'s',v+'ing',v];all.push(mcq(`Complete: “Yesterday, they ___.” (${v})`,p,[...w,pp],`The past tense of “${v}” is “${p}”.`),mcq(`Complete: “They have ___.” (${v})`,pp,[...w,p],`The past participle of “${v}” is “${pp}”.`))});return mix(all)}
+const BUILT={Mathematics:(n,l)=>{const k=Object.keys(LV).indexOf(l)+1,seen=new Set(),out=[];for(let i=0;out.length<n&&i<n*20;i++){const x=MATHS[i%MATHS.length](k);if(!seen.has(x.q)&&x.o.length===4){seen.add(x.q);out.push(x)}}return mix(out)},English:n=>english().slice(0,n)};
+const pairs=(groups,n)=>{const all=[];groups.forEach(g=>{const p=g.split(';').map(x=>x.split('='));p.forEach(([t,d])=>{const o=mix(p.filter(x=>x[0]!==t)),why=`${t}: ${d}.`;all.push(mcq(`Which answer matches this: ${d}?`,t,o.map(x=>x[0]),why),mcq(`Which description matches “${t}”?`,d,o.map(x=>x[1]),why))})});return mix(all).slice(0,n)};
+const BIO=['Nucleus=controls the activities of the cell;Mitochondrion=releases energy by aerobic respiration;Ribosome=site of protein synthesis;Chloroplast=site of photosynthesis;Lysosome=contains digestive enzymes;Golgi body=packages and secretes materials;Cell wall=gives a plant cell a rigid shape;Cell membrane=controls what enters and leaves the cell',
+'Xylem=carries water up a plant;Phloem=carries manufactured food in a plant;Stomata=pores for gas exchange in leaves;Root hair=absorbs water from the soil;Anther=produces pollen;Ovule=develops into a seed;Ovary of a flower=develops into a fruit;Stigma=receives pollen',
+'Alveoli=site of gas exchange in the lungs;Villi=absorb digested food in the small intestine;Nephron=functional unit of the kidney;Neurone=carries nerve impulses;Red blood cell=transports oxygen;Platelet=helps blood to clot;White blood cell=defends the body against infection;Insulin=hormone that lowers blood sugar',
+'Vitamin A=lack causes night blindness;Vitamin C=lack causes scurvy;Vitamin D=lack causes rickets;Vitamin B1=lack causes beriberi;Iodine=lack causes goitre;Iron=lack causes anaemia',
+'Osmosis=movement of water across a semi-permeable membrane to a more concentrated solution;Diffusion=movement of particles from higher to lower concentration;Transpiration=loss of water vapour from a plant;Mitosis=division giving two identical cells;Meiosis=division that halves the chromosome number;Mutualism=relationship that benefits both organisms;Parasitism=one organism benefits while the host is harmed'];
+const CHEM=['Na=sodium;K=potassium;Fe=iron;Cu=copper;Ag=silver;Au=gold;Pb=lead;Sn=tin;Hg=mercury;Zn=zinc;Ca=calcium;Mg=magnesium;Mn=manganese;P=phosphorus',
+'Proton=positively charged particle in the nucleus;Neutron=uncharged particle in the nucleus;Electron=negatively charged particle around the nucleus;Atomic number=number of protons in an atom;Mass number=total of protons and neutrons;Isotopes=atoms of one element with different numbers of neutrons;Valency=combining power of an element',
+'Distillation=separates a liquid from a solution by boiling and condensing;Filtration=separates an insoluble solid from a liquid;Sublimation=change from solid straight to gas;Chromatography=separates dyes as a solvent moves them;Evaporation=recovers a dissolved solid by removing the solvent;Decantation=pours a liquid off a settled solid',
+'Oxidation=loss of electrons;Reduction=gain of electrons;Catalyst=changes reaction rate without being used up;Neutralisation=acid and base form salt and water;Electrolysis=decomposition by an electric current;Exothermic reaction=gives out heat;Endothermic reaction=absorbs heat',
+'NaCl=common salt;CaCO₃=limestone;NaOH=caustic soda;H₂SO₄=sulphuric acid;HCl=hydrochloric acid;HNO₃=nitric acid;NH₃=ammonia;CO₂=carbon dioxide;CaO=quicklime;CH₄=methane'];
+const GOV=['Democracy=government by the people;Monarchy=rule by a king or queen;Oligarchy=rule by a few people;Theocracy=rule by religious leaders;Autocracy=rule by one person with unlimited power;Gerontocracy=rule by elders;Plutocracy=rule by the wealthy',
+'Legislature=makes laws;Executive=implements laws;Judiciary=interprets laws;Electorate=people qualified to vote;Constituency=area represented by an elected member;Franchise=the right to vote;Manifesto=a party’s statement of its plans;Coup d’état=sudden, illegal seizure of power',
+'Federalism=power is shared between central and regional governments;Unitary system=supreme power lies with one central government;Confederation=loose union where member states keep sovereignty;Separation of powers=each arm of government has its own functions;Checks and balances=each arm of government limits the others;Rule of law=everyone, including leaders, is subject to the law;Sovereignty=supreme power of a state',
+'1922=Clifford Constitution;1946=Richards Constitution;1951=Macpherson Constitution;1954=Lyttleton Constitution;1960=Nigeria’s independence;1963=Nigeria becomes a republic;1967=Nigeria’s first 12 states are created;1975=ECOWAS is founded;1991=the capital officially moves to Abuja',
+'INEC=conducts federal elections in Nigeria;ECOWAS=West African economic community;United Nations=world body founded in 1945;African Union=successor to the Organisation of African Unity;OPEC=organisation of oil-exporting countries;Commonwealth=association made up mostly of former British colonies'];
+BUILT.Biology=n=>pairs(BIO,n);BUILT.Chemistry=n=>pairs(CHEM,n);BUILT.Government=n=>pairs(GOV,n);
+const PHY=['newton=SI unit of force;joule=SI unit of energy;watt=SI unit of power;pascal=SI unit of pressure;coulomb=SI unit of electric charge;volt=SI unit of potential difference;ohm=SI unit of resistance;hertz=SI unit of frequency;ampere=SI unit of electric current;kelvin=SI unit of temperature',
+'Velocity=rate of change of displacement;Acceleration=rate of change of velocity;Momentum=mass multiplied by velocity;Impulse=force multiplied by time;Density=mass per unit volume;Pressure=force per unit area;Power=rate of doing work;Weight=force of gravity on a body',
+'F = ma=Newton’s second law;V = IR=Ohm’s law;v = fλ=wave equation;E = mgh=gravitational potential energy;E = ½mv²=kinetic energy;P = IV=electrical power;PV = constant=Boyle’s law',
+'Reflection=bouncing back of a wave from a surface;Refraction=bending of a wave as it enters another medium;Diffraction=spreading of a wave around an obstacle;Conduction=heat transfer through a solid without the solid moving;Convection=heat transfer by movement of a fluid;Radiation=heat transfer that needs no medium;Evaporation=liquid turning to vapour at its surface'];
+const ECO=['Scarcity=limited resources against unlimited wants;Opportunity cost=the next best alternative given up;Scale of preference=list of wants in order of importance;Utility=satisfaction gained from a good;Demand=quantity buyers are willing and able to buy;Supply=quantity sellers are willing to offer;Equilibrium price=price where demand equals supply',
+'Land=factor of production rewarded with rent;Labour=factor of production rewarded with wages;Capital=factor of production rewarded with interest;Entrepreneur=factor of production rewarded with profit;Division of labour=splitting work into specialised tasks',
+'Inflation=persistent rise in the general price level;Deflation=persistent fall in the general price level;Monopoly=market with one seller;Perfect competition=market with many sellers of identical goods;Oligopoly=market with a few large sellers;Monopsony=market with one buyer',
+'Direct tax=tax on income or profit;Indirect tax=tax on goods and services;Central bank=lender of last resort;Commercial bank=accepts deposits and gives loans to the public;Budget deficit=government spending exceeds revenue;Budget surplus=government revenue exceeds spending;Tariff=tax on imports;Quota=limit on the quantity of imports'];
+const ACC=['Asset=something a business owns;Liability=something a business owes;Capital=owner’s investment in the business;Drawings=money or goods the owner takes for personal use;Debtor=person who owes the business;Creditor=person the business owes;Revenue=income from sales or services;Expense=cost of running the business',
+'Ledger=book containing the accounts;Journal=book of original entry for items with no other day book;Cash book=records receipts and payments;Sales day book=records credit sales;Purchases day book=records credit purchases;Returns inwards book=records goods returned by customers;Returns outwards book=records goods returned to suppliers',
+'Trial balance=list of ledger balances to check arithmetic;Balance sheet=statement of assets, liabilities and capital;Trading account=shows gross profit;Profit and loss account=shows net profit;Bank reconciliation statement=explains differences between cash book and bank statement;Depreciation=fall in value of a fixed asset;Accrual=expense owing but not yet paid;Prepayment=expense paid in advance',
+'Invoice=document sent for goods sold on credit;Credit note=document sent when goods are returned;Receipt=proof that money has been paid;Cheque=written order to a bank to pay money;Imprest=system for running petty cash;Contra entry=entry affecting both cash and bank'];
+BUILT.Physics=n=>pairs(PHY,n);BUILT.Economics=n=>pairs(ECO,n);BUILT.Accounting=n=>pairs(ACC,n);
+let anim=null;
+function confetti(){for(let i=0;i<60;i++){const c=document.createElement('i');c.className='conf';c.style.cssText=`left:${Math.random()*100}%;background:hsl(${i*47%360} 90% 60%);animation-delay:${Math.random()*.6}s`;document.body.append(c);setTimeout(()=>c.remove(),3000)}}
+function result(score,total,gain,extra,counted){const pct=Math.round(score/total*100),col=pct>=70?'#22a85a':pct>=50?'#ff7a1a':'#e8323c',msg=pct>=90?'Superstar! 🌟':pct>=70?'Great job! 🎉':pct>=50?'Good effort! 💪':'Keep going! 🌱';
+app.innerHTML=`<section class="hero res" style="background:${col}"><h1>${msg}</h1><div class="pop">${Math.round(score/total*100)/10}<small>/10</small></div><h2>${pct}%</h2><p>${score} of ${total} correct</p><p>+${gain} points.${extra}</p>${counted?'':'<p>Answer at least 5 questions on a new day to grow your streak.</p>'}<button class="cta" id="go">Next</button></section>`;
+if(pct>=50)confetti();$('go').onclick=()=>{draw();celebrate()}}
+function celebrate(){if(!anim)return;const{from,to}=anim;anim=null;const ring=document.querySelector('.ring'),num=ring.querySelector('b'),lab=ring.querySelector('small'),T=[3,7,30,100],old=T.find(g=>g>from)||to,next=T.find(g=>g>to)||to,set=p=>ring.style.setProperty('--p',Math.min(100,p)+'%'),hit=T.includes(to);
+window.scrollTo(0,0);ring.style.transition='none';set(from/old*100);num.textContent=from;ring.offsetWidth;ring.style.transition='';
+setTimeout(()=>{set(to/old*100);num.textContent=to;num.className='pop'},500);
+if(hit)setTimeout(()=>{ring.classList.add('shake');num.className='boom';lab.textContent=to+'-day target done!';confetti()},1600);
+if(hit)setTimeout(()=>{ring.classList.remove('shake');num.className='';set(to/next*100);lab.textContent='next: day '+next},3800)}
 async function start(){const s=$('sb').value,l=$('lv').value,ex=$('ex').value,m=$('msg'),btn=$('st');
-if(!sample){m.textContent='Questions can’t load in this view. Open the app while signed in to Claude.';return}
+if(!sample&&!BUILT[s]){m.textContent='This subject has no built-in questions yet. Choose Mathematics, English, Biology, Chemistry, Physics, Economics, Accounting or Government.';return}
 const n=Math.min(100,Math.max(25,Math.round(+$('no').value)||40)),exam=$('md').value==='e';
 const secs=exam?Math.round((+$('mins').value*60)||n*PACE[ex]):0;
 btn.disabled=true;m.textContent=`Writing the first of ${n} questions…`;
 const q=quiz={r:[],n,i:0,score:0,done:0,pts:LV[l],secs,fails:[]},news=s==='Current Affairs';
+if(BUILT[s]){q.r=BUILT[s](n,l);q.n=q.r.length;q.end=Date.now()+secs*1000;ask();if(secs)timer=setInterval(tick,500);return}
 let tries=0;
 while(quiz===q&&q.r.length<q.n){try{const k=Math.min(10,q.n-q.r.length);
 const r=await sample.json(`Write ${k} multiple-choice questions. Subject: ${s}. Senior secondary, ${ex==='General'?'general syllabus':'in the style of '+ex+' objective papers (original questions, not claimed past questions)'}. Difficulty: ${l}. ${news?'Use recent, verified current affairs. Today is '+new Date().toDateString()+'.':''} Double-check answers. Do not repeat these: ${q.r.map(x=>x.q.slice(0,40)).join('; ')}. Reply with only JSON: [{"q":"","o":["","","",""],"a":0,"why":"one short sentence"}] where a is the correct index.`,{cache:false,...(news?{webSearch:true}:{})});
@@ -128,8 +203,8 @@ app.innerHTML=(q?`<p class="mut">Question ${quiz.i+1} of ${quiz.n}</p>${quiz.sec
 $('end').onclick=finish;const next=()=>++quiz.i<quiz.n?ask():finish();
 const bs=app.querySelectorAll('[data-a]');bs.forEach((b,i)=>b.onclick=()=>{bs.forEach(x=>x.disabled=true);quiz.done++;if(i===+q.a)quiz.score++;else quiz.fails.push(fail(q));if(quiz.secs)return next();
 bs[q.a].className='right';if(i!==+q.a)b.className='wrong';$('fb').innerHTML=`<p>${esc(q.why||'')}</p><button class="go" id="nx">Next</button>`;$('nx').onclick=next})}
-function finish(){clearInterval(timer);const u=users[me],t=day();u.fails=[...quiz.fails,...(u.fails||[])].slice(0,100);penalise(u);let gain=quiz.score*quiz.pts,extra='';
+function finish(){clearInterval(timer);const u=users[me],t=day();u.fails=[...quiz.fails,...(u.fails||[])].slice(0,100);penalise(u);const from=u.streak;let gain=quiz.score*quiz.pts,extra='';
 if(u.last!==t&&quiz.done>=5){u.streak++;u.last=t;u.log=[...u.log,t].slice(-30);u.best=Math.max(u.best,u.streak);const bonus={7:100,30:500,100:2000}[u.streak];if(bonus){gain+=bonus;extra=` Includes a ${bonus}-point streak bonus.`}}
-u.points+=gain;note=`You got ${quiz.score} right out of ${quiz.done} answered and earned ${gain} points.${extra}`;save();tab='home';draw()}
+u.points+=gain;save();tab='home';anim=u.streak>from?{from,to:u.streak}:null;const{score,done}=quiz,total=quiz.r.length;quiz=null;result(score,total,gain,extra,u.last===t)}
 draw();
 </script></body></html>
